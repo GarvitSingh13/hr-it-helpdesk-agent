@@ -28,7 +28,7 @@ class Settings(BaseSettings):
     embedding_model: str = "all-MiniLM-L6-v2"
     chroma_persist_dir: str = str(PROJECT_ROOT / "data" / "chroma_db")
     chroma_collection_name: str = "hr_it_policies"
-    rag_similarity_threshold: float = 0.35
+    rag_similarity_threshold: float = 0.40
     rag_top_k: int = 4
 
     # Voice

@@ -1,6 +1,9 @@
-# Phase 1 dependencies (expanded & pinned as subsequent phases are verified)
+# Phase 1-2 dependencies (expanded & pinned as subsequent phases are verified)
+chromadb==1.5.9
 psycopg[binary]==3.3.10
 pydantic==2.14.4
 pydantic-settings==2.16.4
 python-dotenv==1.2.4
 pytest==9.2.0
+pyyaml==6.0.4
+sentence-transformers==5.7.0
