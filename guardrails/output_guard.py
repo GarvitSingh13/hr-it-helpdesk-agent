@@ -26,7 +26,7 @@ PHONE_RE = re.compile(
 
 # Salary in explicit compensation context (preserves label, redacts amount)
 SALARY_CONTEXT_RE = re.compile(
-    r"(\b(?:salary|salary_inr|ctc|compensation|annual\s+pay|monthly\s+pay|gross\s+pay|pay\s+package|income)\b"
+    r"(\b(?:salary|salary_inr|ctc|compensation|annual\s+pay|monthly\s+pay|gross\s+pay|pay\s+package|income|remuneration|earns)\b"
     r"[^\n\d\[\]]{0,25}?)"
     r"((?:INR|Rs\.?|₹|\$)\s*[\d,]+(?:\.\d+)?(?:\s*(?:LPA|per\s+annum|p\.a\.|/year|/yr|INR))?"
     r"|[\d,]+(?:\.\d+)?\s*(?:LPA|INR|Rs\.?|per\s+annum|p\.a\.)"
@@ -34,12 +34,8 @@ SALARY_CONTEXT_RE = re.compile(
     re.I,
 )
 
-# Standalone large compensation amounts >= 50,000 with currency or LPA (avoids redacting INR 500 / INR 1,500 expenses)
-LARGE_CURRENCY_RE = re.compile(
-    r"(?:(?:INR|Rs\.?|₹|\$)\s*(?:[5-9]\d,\d{3}|\d{1,3}(?:,\d{2,3}){2,}|\d{5,})(?:\.\d+)?"
-    r"|\b\d+(?:\.\d+)?\s*LPA\b)",
-    re.I,
-)
+# Explicit LPA salary shorthand (e.g. "18.5 LPA"), without masking policy allowances like INR 75,000
+LPA_SALARY_RE = re.compile(r"\b\d+(?:\.\d+)?\s*LPA\b", re.I)
 
 # Bank account numbers: explicit account context (9-18 digits) or standalone 11-18 digits
 BANK_CONTEXT_RE = re.compile(
@@ -89,7 +85,7 @@ def redact_pii(text: str) -> RedactionResult:
     _sub(PHONE_RE, "[REDACTED_PHONE]", "phone")
     _sub(BANK_STANDALONE_RE, "[REDACTED_BANK_ACCOUNT]", "bank_account")
     _sub(SALARY_CONTEXT_RE, lambda m: f"{m.group(1)}[REDACTED_SALARY]", "salary")
-    _sub(LARGE_CURRENCY_RE, "[REDACTED_SALARY]", "salary")
+    _sub(LPA_SALARY_RE, "[REDACTED_SALARY]", "salary")
 
     return RedactionResult(
         text=current,

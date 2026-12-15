@@ -61,7 +61,7 @@ def handle_query(
     emp_id = session_employee_id.strip().upper()
 
     # 1. Input guardrails (regex + GUARDRAIL_MODEL; fail-closed)
-    decision: GuardrailDecision = check_input_guardrails(user_text, settings=cfg)
+    decision: GuardrailDecision = check_input_guardrails(user_text, settings=cfg, history=history)
     if not decision.allowed:
         event_type = "guardrail_error" if decision.category == "guardrail_error" else "input_blocked"
         log_guardrail_event(
