@@ -55,6 +55,16 @@ class RetrievalResult:
         return items
 
 
+BGE_QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
+
+
+def _format_embedding_query(query: str, model_name: str) -> str:
+    """Apply BGE's recommended instruction prefix when using a BGE embedding model."""
+    if "bge" in model_name.lower() and not query.startswith(BGE_QUERY_PREFIX):
+        return BGE_QUERY_PREFIX + query
+    return query
+
+
 def retrieve_policies(
     query: str,
     top_k: int | None = None,
@@ -75,8 +85,9 @@ def retrieve_policies(
             all_chunks=[],
         )
 
+    search_text = _format_embedding_query(query, settings.embedding_model)
     raw = collection.query(
-        query_texts=[query],
+        query_texts=[search_text],
         n_results=min(k, total),
         include=["documents", "metadatas", "distances"],
     )

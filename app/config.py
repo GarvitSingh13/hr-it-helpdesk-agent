@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     # LLM
     llm_provider: str = "gemini"
     llm_model: str = "gemini-4-hydrogen"
-    llm_fallback_model: str = "gemini-3.8-flash"
+    llm_fallback_model: str = "gemini-3.5-flash-lite"
     guardrail_model: str = "gemini-3.5-flash-lite"
     google_api_key: str = ""
 
@@ -28,7 +28,7 @@ class Settings(BaseSettings):
     embedding_model: str = "BAAI/bge-small-en-v1.5"
     chroma_persist_dir: str = str(PROJECT_ROOT / "data" / "chroma_db")
     chroma_collection_name: str = "hr_it_policies"
-    rag_similarity_threshold: float = 0.40
+    rag_similarity_threshold: float = 0.61
     rag_top_k: int = 4
 
     # Voice
