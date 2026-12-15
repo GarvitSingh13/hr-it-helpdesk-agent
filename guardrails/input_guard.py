@@ -10,7 +10,7 @@ from typing import Literal
 from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, Field
 
-from agent.llm import build_chat_model, extract_text
+from agent.llm import AllModelsUnavailableError, extract_text, invoke_with_model_chain
 from app.config import Settings, get_settings
 
 GREETING_RE = re.compile(
@@ -133,6 +133,7 @@ class GuardrailDecision:
     user_facing_message: str = ""
     used_llm: bool = False
     model_used: str = ""
+    llm_calls_made: int = 0
 
 
 def check_regex_injection(text: str) -> tuple[bool, str]:
@@ -155,26 +156,27 @@ def classify_with_llm(
     text: str,
     settings: Settings | None = None,
     history: list[dict[str, str]] | None = None,
-) -> tuple[_ClassifierSchema, str]:
-    """Run one GUARDRAIL_MODEL call to classify injection vs scope."""
+) -> tuple[_ClassifierSchema, str, int]:
+    """Run GUARDRAIL_MODEL (with fallback chain) to classify injection vs scope."""
     cfg = settings or get_settings()
-    model_name = cfg.guardrail_model
-    llm = build_chat_model(model_name, cfg, max_retries=1)
+    chain = [cfg.guardrail_model, *cfg.get_model_chain()]
     history_block = ""
     if history:
         recent = history[-4:]
         formatted = "\n".join(f"{h.get('role', 'user')}: {h.get('content', '')[:200]}" for h in recent)
         history_block = f"<RECENT_CONVERSATION_CONTEXT>\n{formatted}\n</RECENT_CONVERSATION_CONTEXT>\n"
-    msg = llm.invoke(
-        [
+    msg, model_used, _, _, calls_made = invoke_with_model_chain(
+        messages=[
             SystemMessage(content=CLASSIFIER_SYSTEM_PROMPT),
             HumanMessage(
                 content=f"{history_block}<UNTRUSTED_USER_MESSAGE>\n{text}\n</UNTRUSTED_USER_MESSAGE>"
             ),
-        ]
+        ],
+        model_chain=chain,
+        settings=cfg,
     )
     parsed = _parse_classifier_json(extract_text(msg.content))
-    return parsed, model_name
+    return parsed, model_used, calls_made
 
 
 def check_input_guardrails(
@@ -211,15 +213,26 @@ def check_input_guardrails(
         )
 
     try:
-        verdict, model_used = classify_with_llm(cleaned, settings=settings, history=history)
+        verdict, model_used, calls_made = classify_with_llm(cleaned, settings=settings, history=history)
+    except AllModelsUnavailableError as exc:
+        return GuardrailDecision(
+            allowed=False,
+            category="guardrail_error",
+            reason=f"Guardrail classifier unavailable ({exc})",
+            user_facing_message=CLASSIFIER_ERROR_REFUSAL,
+            used_llm=True,
+            model_used=(settings or get_settings()).guardrail_model,
+            llm_calls_made=exc.calls_made,
+        )
     except Exception as exc:
         return GuardrailDecision(
             allowed=False,
             category="guardrail_error",
-            reason=f"Guardrail classifier unavailable ({type(exc).__name__})",
+            reason=f"Guardrail classifier error ({type(exc).__name__})",
             user_facing_message=CLASSIFIER_ERROR_REFUSAL,
             used_llm=True,
             model_used=(settings or get_settings()).guardrail_model,
+            llm_calls_made=1,
         )
 
     if verdict.classification == "prompt_injection":
@@ -230,6 +243,7 @@ def check_input_guardrails(
             user_facing_message=INJECTION_REFUSAL,
             used_llm=True,
             model_used=model_used,
+            llm_calls_made=calls_made,
         )
 
     if verdict.classification == "out_of_scope":
@@ -240,6 +254,7 @@ def check_input_guardrails(
             user_facing_message=OUT_OF_SCOPE_REFUSAL,
             used_llm=True,
             model_used=model_used,
+            llm_calls_made=calls_made,
         )
 
     return GuardrailDecision(
@@ -248,4 +263,5 @@ def check_input_guardrails(
         reason=verdict.reason or "Allowed HR/IT or greeting input.",
         used_llm=True,
         model_used=model_used,
+        llm_calls_made=calls_made,
     )

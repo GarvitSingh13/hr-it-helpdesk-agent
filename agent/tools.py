@@ -52,6 +52,7 @@ class TurnContext:
     model_used: str = ""
     used_fallback_model: bool = False
     fallback_reason: str | None = None
+    llm_calls_made: int = 0
 
     def add_citations(self, new_citations: list[dict[str, Any]]) -> None:
         seen = {(c["document"], c["section"]) for c in self.citations}

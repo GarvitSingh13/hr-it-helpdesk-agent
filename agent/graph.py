@@ -13,7 +13,7 @@ from langgraph.graph.message import add_messages
 from langgraph.prebuilt import ToolNode, tools_condition
 
 from agent.access_control import RoleType
-from agent.llm import extract_text, invoke_llm_with_fallback
+from agent.llm import AllModelsUnavailableError, extract_text, invoke_llm_with_fallback
 from agent.prompts import build_system_prompt
 from agent.tools import TurnContext, build_session_tools
 from app.config import Settings, get_settings
@@ -44,6 +44,7 @@ class AgentTurnResult:
     used_fallback_model: bool
     fallback_reason: str | None
     tool_calls_log: list[dict[str, Any]]
+    llm_calls_made: int = 0
 
 
 def is_explicit_confirmation(text: str) -> bool:
@@ -61,12 +62,18 @@ def build_agent_graph(ctx: TurnContext, settings: Settings | None = None):
 
     def agent_node(state: AgentState) -> dict[str, list[AnyMessage]]:
         prompt_messages = [SystemMessage(content=system_prompt), *state["messages"]]
-        ai_msg, model_used, used_fb, fb_reason = invoke_llm_with_fallback(
-            prompt_messages,
-            tools=tools,
-            settings=cfg,
-            prefer_fallback=ctx.used_fallback_model,
-        )
+        try:
+            ai_msg, model_used, used_fb, fb_reason, calls_made = invoke_llm_with_fallback(
+                prompt_messages,
+                tools=tools,
+                settings=cfg,
+                prefer_fallback=ctx.used_fallback_model,
+            )
+        except AllModelsUnavailableError as exc:
+            ctx.llm_calls_made += exc.calls_made
+            # Propagate total turn LLM calls on the exception so pipeline can count them accurately
+            raise AllModelsUnavailableError(str(exc), calls_made=ctx.llm_calls_made) from exc
+        ctx.llm_calls_made += calls_made
         ctx.model_used = model_used
         if used_fb:
             ctx.used_fallback_model = True
@@ -172,4 +179,5 @@ def run_agent_turn(
         used_fallback_model=ctx.used_fallback_model,
         fallback_reason=ctx.fallback_reason,
         tool_calls_log=ctx.tool_calls_log,
+        llm_calls_made=ctx.llm_calls_made,
     )

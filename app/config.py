@@ -20,9 +20,22 @@ class Settings(BaseSettings):
     # LLM
     llm_provider: str = "gemini"
     llm_model: str = "gemini-4-hydrogen"
-    llm_fallback_model: str = "gemini-3.5-flash-lite"
+    llm_fallback_models: str = "gemini-3.5-flash-lite"
+    llm_fallback_model: str = ""  # Legacy single-model fallback alias if set
     guardrail_model: str = "gemini-3.5-flash-lite"
     google_api_key: str = ""
+
+    def get_fallback_models(self) -> list[str]:
+        """Parse comma-separated LLM_FALLBACK_MODELS into an ordered list."""
+        raw = self.llm_fallback_models.strip() or self.llm_fallback_model.strip()
+        if not raw:
+            return []
+        return [m.strip() for m in raw.split(",") if m.strip()]
+
+    def get_model_chain(self) -> list[str]:
+        """Return deduplicated [primary, *fallbacks] model chain in priority order."""
+        chain = [self.llm_model.strip(), *self.get_fallback_models()]
+        return list(dict.fromkeys(m for m in chain if m))
 
     # RAG
     embedding_model: str = "BAAI/bge-small-en-v1.5"

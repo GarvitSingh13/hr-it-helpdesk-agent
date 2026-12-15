@@ -7,6 +7,7 @@ from typing import Any
 
 from agent.access_control import RoleType
 from agent.graph import run_agent_turn
+from agent.llm import AllModelsUnavailableError
 from app.config import Settings, get_settings
 from guardrails.input_guard import GuardrailDecision, check_input_guardrails
 from guardrails.logger import log_guardrail_event
@@ -31,7 +32,13 @@ class PipelineResponse:
     model_used: str = ""
     used_fallback_model: bool = False
     guardrail_used_llm: bool = False
+    llm_calls_made: int = 0
     tool_calls_log: list[dict[str, Any]] = field(default_factory=list)
+
+
+SERVICE_BUSY_MESSAGE = (
+    "The AI service is busy or out of quota. Please try again in a few minutes."
+)
 
 
 def format_spoken_text(answer: str, citations: list[dict[str, Any]]) -> str:
@@ -82,6 +89,7 @@ def handle_query(
             block_category=decision.category,
             block_reason=decision.reason,
             guardrail_used_llm=decision.used_llm,
+            llm_calls_made=decision.llm_calls_made,
         )
 
     # 2. Fast local response for pure greetings (saves LLM quota while still applying output guard)
@@ -97,19 +105,64 @@ def handle_query(
             citations=[],
             blocked=False,
             guardrail_used_llm=decision.used_llm,
+            llm_calls_made=decision.llm_calls_made,
         )
 
     # 3. LangGraph agent (RAG + MCP + Python access control + confirmation gate)
-    agent_res = run_agent_turn(
-        user_message=user_text,
-        session_employee_id=emp_id,
-        session_role=session_role,
-        history=history,
-        pending_ticket=pending_ticket,
-        ticket_confirmed=ticket_confirmed,
-        mcp_client=mcp_client,
-        settings=cfg,
-    )
+    try:
+        agent_res = run_agent_turn(
+            user_message=user_text,
+            session_employee_id=emp_id,
+            session_role=session_role,
+            history=history,
+            pending_ticket=pending_ticket,
+            ticket_confirmed=ticket_confirmed,
+            mcp_client=mcp_client,
+            settings=cfg,
+        )
+    except AllModelsUnavailableError as exc:
+        log_guardrail_event(
+            event_type="service_unavailable",
+            reason=str(exc)[:300],
+            session_employee_id=emp_id,
+            session_role=session_role,
+            input_channel=input_channel,
+            category="service_unavailable",
+            message_snippet=user_text,
+        )
+        return PipelineResponse(
+            answer=SERVICE_BUSY_MESSAGE,
+            spoken_text=SERVICE_BUSY_MESSAGE,
+            citations=[],
+            blocked=True,
+            block_category="service_unavailable",
+            block_reason=redact_pii(str(exc)[:200]).text,
+            pending_ticket=pending_ticket,
+            guardrail_used_llm=decision.used_llm,
+            llm_calls_made=decision.llm_calls_made + exc.calls_made,
+        )
+    except Exception as exc:
+        safe_err = redact_pii(f"{type(exc).__name__}: {str(exc)[:200]}").text
+        log_guardrail_event(
+            event_type="service_error",
+            reason=safe_err,
+            session_employee_id=emp_id,
+            session_role=session_role,
+            input_channel=input_channel,
+            category="service_unavailable",
+            message_snippet=user_text,
+        )
+        return PipelineResponse(
+            answer=SERVICE_BUSY_MESSAGE,
+            spoken_text=SERVICE_BUSY_MESSAGE,
+            citations=[],
+            blocked=True,
+            block_category="service_unavailable",
+            block_reason=safe_err,
+            pending_ticket=pending_ticket,
+            guardrail_used_llm=decision.used_llm,
+            llm_calls_made=decision.llm_calls_made,
+        )
 
     # 4. Output guardrails: redact PII before screen, TTS, and logs
     redaction = redact_pii(agent_res.answer)
@@ -142,5 +195,6 @@ def handle_query(
         model_used=agent_res.model_used,
         used_fallback_model=agent_res.used_fallback_model,
         guardrail_used_llm=decision.used_llm,
+        llm_calls_made=decision.llm_calls_made + agent_res.llm_calls_made,
         tool_calls_log=agent_res.tool_calls_log,
     )

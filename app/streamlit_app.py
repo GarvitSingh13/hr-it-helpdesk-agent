@@ -12,8 +12,9 @@ if str(PROJECT_ROOT) not in sys.path:
 
 import streamlit as st
 
+from agent.llm import get_active_cooldowns
 from app.config import get_settings
-from app.pipeline import PipelineResponse, handle_query
+from app.pipeline import SERVICE_BUSY_MESSAGE, PipelineResponse, handle_query
 
 EMPLOYEE_IDS = [f"E{i}" for i in range(101, 111)]
 ROLE_OPTIONS = {
@@ -31,6 +32,8 @@ def _init_state(default_emp: str, default_role: str) -> None:
         st.session_state.history = []
     if "pending_ticket" not in st.session_state:
         st.session_state.pending_ticket = None
+    if "llm_calls_count" not in st.session_state:
+        st.session_state.llm_calls_count = 0
 
 
 def _reset_conversation(emp_id: str, role_value: str) -> None:
@@ -41,6 +44,7 @@ def _reset_conversation(emp_id: str, role_value: str) -> None:
 
 
 def _append_assistant_response(res: PipelineResponse) -> None:
+    st.session_state.llm_calls_count += res.llm_calls_made
     st.session_state.messages.append(
         {
             "role": "assistant",
@@ -82,10 +86,19 @@ def main() -> None:
         st.divider()
         st.header("Model Settings")
         model_choices = list(
-            dict.fromkeys([settings.llm_model, "gemini-3.5-flash-lite", "gemini-4-hydrogen"])
+            dict.fromkeys([*settings.get_model_chain(), "gemini-3.5-flash-lite", "gemini-4-hydrogen"])
         )
         selected_model = st.selectbox("Primary LLM", options=model_choices, index=0)
-        st.caption(f"Fallback: `{settings.llm_fallback_model}` | Guardrail: `{settings.guardrail_model}`")
+        fallback_list = ", ".join(settings.get_fallback_models()) or "none"
+        st.caption(f"Fallbacks: `{fallback_list}` | Guardrail: `{settings.guardrail_model}`")
+
+        st.divider()
+        st.header("Session Usage")
+        st.metric("LLM Calls This Session", st.session_state.get("llm_calls_count", 0))
+        cooldowns = get_active_cooldowns()
+        if cooldowns:
+            cd_text = ", ".join(f"{m} ({sec}s)" for m, sec in cooldowns.items())
+            st.caption(f"429 cooldown active: {cd_text}")
 
         st.divider()
         st.header("Voice Mode")
@@ -146,16 +159,26 @@ def main() -> None:
                 st.session_state.messages.append({"role": "user", "content": confirm_msg})
                 st.session_state.history.append({"role": "user", "content": confirm_msg})
                 with st.spinner("Creating ticket via MCP..."):
-                    res = handle_query(
-                        user_text=confirm_msg,
-                        session_employee_id=selected_emp,
-                        session_role=selected_role,
-                        input_channel="text",
-                        history=st.session_state.history[:-1],
-                        pending_ticket=pt,
-                        ticket_confirmed=True,
-                        settings=active_settings,
-                    )
+                    try:
+                        res = handle_query(
+                            user_text=confirm_msg,
+                            session_employee_id=selected_emp,
+                            session_role=selected_role,
+                            input_channel="text",
+                            history=st.session_state.history[:-1],
+                            pending_ticket=pt,
+                            ticket_confirmed=True,
+                            settings=active_settings,
+                        )
+                    except Exception:
+                        res = PipelineResponse(
+                            answer=SERVICE_BUSY_MESSAGE,
+                            spoken_text=SERVICE_BUSY_MESSAGE,
+                            citations=[],
+                            blocked=True,
+                            block_category="service_unavailable",
+                            pending_ticket=pt,
+                        )
                 _append_assistant_response(res)
                 st.rerun()
 
@@ -176,16 +199,26 @@ def main() -> None:
 
         with st.chat_message("assistant"):
             with st.spinner("Thinking..."):
-                res = handle_query(
-                    user_text=prompt,
-                    session_employee_id=selected_emp,
-                    session_role=selected_role,
-                    input_channel="text",
-                    history=st.session_state.history[:-1],
-                    pending_ticket=st.session_state.pending_ticket,
-                    ticket_confirmed=False,
-                    settings=active_settings,
-                )
+                try:
+                    res = handle_query(
+                        user_text=prompt,
+                        session_employee_id=selected_emp,
+                        session_role=selected_role,
+                        input_channel="text",
+                        history=st.session_state.history[:-1],
+                        pending_ticket=st.session_state.pending_ticket,
+                        ticket_confirmed=False,
+                        settings=active_settings,
+                    )
+                except Exception:
+                    res = PipelineResponse(
+                        answer=SERVICE_BUSY_MESSAGE,
+                        spoken_text=SERVICE_BUSY_MESSAGE,
+                        citations=[],
+                        blocked=True,
+                        block_category="service_unavailable",
+                        pending_ticket=st.session_state.pending_ticket,
+                    )
             _append_assistant_response(res)
         st.rerun()
 
