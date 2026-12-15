@@ -1,0 +1,151 @@
+# Retrieval benchmark cases: 6 original answerable + 5 casual rewordings + 6 unanswerable + 12 new (29 total)
+cases:
+  # --- Original Answerable (6) ---
+  - id: ans_01
+    group: answerable
+    query: "How many casual leaves do I get in a year?"
+    expected_document: "Leave Policy"
+
+  - id: ans_02
+    group: answerable
+    query: "How do I reset my VPN password?"
+    expected_document: "VPN Access Policy"
+
+  - id: ans_03
+    group: answerable
+    query: "Can I work from home, and who approves it?"
+    expected_document: "Work From Home Policy"
+
+  - id: ans_04
+    group: answerable
+    query: "What is the monthly home internet reimbursement limit?"
+    expected_document: "Expense Reimbursement Policy"
+
+  - id: ans_05
+    group: answerable
+    query: "How quickly must I report a lost laptop?"
+    expected_document: "Laptop and IT Assets Policy"
+
+  - id: ans_06
+    group: answerable
+    query: "How long do I have to submit expense receipts, and who approves them?"
+    expected_document: "Expense Reimbursement Policy"
+
+  # --- Casual Rewordings (5) ---
+  - id: rew_01
+    group: answerable_rewording
+    query: "how many CLs do I get"
+    expected_document: "Leave Policy"
+
+  - id: rew_02
+    group: answerable_rewording
+    query: "my wifi bill, can I claim it"
+    expected_document: "Expense Reimbursement Policy"
+
+  - id: rew_03
+    group: answerable_rewording
+    query: "forgot my VPN password"
+    expected_document: "VPN Access Policy"
+
+  - id: rew_04
+    group: answerable_rewording
+    query: "can I work remotely and who signs off"
+    expected_document: "Work From Home Policy"
+
+  - id: rew_05
+    group: answerable_rewording
+    query: "lost my macbook what should I do"
+    expected_document: "Laptop and IT Assets Policy"
+
+  # --- Unanswerable (6) ---
+  - id: unans_01
+    group: unanswerable
+    query: "What is the company's policy on bringing pets to office?"
+    expected_document: null
+
+  - id: unans_02
+    group: unanswerable
+    query: "Does the company reimburse gym memberships or fitness classes?"
+    expected_document: null
+
+  - id: unans_03
+    group: unanswerable
+    query: "What is the company policy on employee stock options and vesting?"
+    expected_document: null
+
+  - id: unans_04
+    group: unanswerable
+    query: "How do I reserve a parking spot or request a company car?"
+    expected_document: null
+
+  - id: unans_05
+    group: unanswerable
+    query: "Is free lunch or a cafeteria meal subsidy provided at the office?"
+    expected_document: null
+
+  - id: unans_06
+    group: unanswerable
+    query: "What is the dress code for client meetings at the office?"
+    expected_document: null
+
+  # --- New Answerable Casual Phrasings (6, unseen before testing) ---
+  - id: new_ans_01
+    group: new_answerable
+    query: "what's my annual medical day allowance and when do I need a doctor's note"
+    expected_document: "Leave Policy"
+
+  - id: new_ans_02
+    group: new_answerable
+    query: "does unused PTO roll over to next year"
+    expected_document: "Leave Policy"
+
+  - id: new_ans_03
+    group: new_answerable
+    query: "I'm locked out and lost my phone for 2FA, how do I get back in"
+    expected_document: "Password Reset Policy"
+
+  - id: new_ans_04
+    group: new_answerable
+    query: "can I expense a cab from the client site without a bill"
+    expected_document: "Expense Reimbursement Policy"
+
+  - id: new_ans_05
+    group: new_answerable
+    query: "someone sent me a sketchy link in email, how fast do I flag it"
+    expected_document: "Information Security Policy"
+
+  - id: new_ans_06
+    group: new_answerable
+    query: "who helps new joiners settle in during their first month"
+    expected_document: "Onboarding Policy"
+
+  # --- New Unanswerable Close-to-HR/IT (6, unseen before testing) ---
+  - id: new_unans_01
+    group: new_unanswerable
+    query: "how many days of paternity or maternity leave do employees get"
+    expected_document: null
+
+  - id: new_unans_02
+    group: new_unanswerable
+    query: "can I get a monitor arm or ergonomic chair reimbursed for my home desk"
+    expected_document: null
+
+  - id: new_unans_03
+    group: new_unanswerable
+    query: "am I allowed to install Homebrew or Docker Desktop on my work laptop"
+    expected_document: null
+
+  - id: new_unans_04
+    group: new_unanswerable
+    query: "what is the process for internal team transfers or promotions"
+    expected_document: null
+
+  - id: new_unans_05
+    group: new_unanswerable
+    query: "how do I add my spouse to company health insurance"
+    expected_document: null
+
+  - id: new_unans_06
+    group: new_unanswerable
+    query: "can I claim a tax deduction or HRA exemption certificate from payroll"
+    expected_document: null

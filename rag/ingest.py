@@ -13,7 +13,7 @@ from rag.chunker import load_all_policy_chunks
 DEFAULT_POLICIES_DIR = PROJECT_ROOT / "data" / "policies"
 
 
-def get_policy_collection(create: bool = True):
+def get_policy_collection(create: bool = True, reset_on_model_change: bool = False):
     """Open the persisted ChromaDB collection configured with cosine distance."""
     settings = get_settings()
     persist_path = Path(settings.chroma_persist_dir)
@@ -24,10 +24,18 @@ def get_policy_collection(create: bool = True):
         model_name=settings.embedding_model
     )
     if create:
+        if reset_on_model_change:
+            try:
+                existing_col = client.get_collection(name=settings.chroma_collection_name)
+                existing_model = (existing_col.metadata or {}).get("embedding_model")
+                if existing_model != settings.embedding_model:
+                    client.delete_collection(name=settings.chroma_collection_name)
+            except Exception:
+                pass
         return client.get_or_create_collection(
             name=settings.chroma_collection_name,
             embedding_function=embedding_fn,
-            metadata={"hnsw:space": "cosine"},
+            metadata={"hnsw:space": "cosine", "embedding_model": settings.embedding_model},
         )
     return client.get_collection(
         name=settings.chroma_collection_name,
@@ -41,7 +49,7 @@ def ingest_policies(policies_dir: Path = DEFAULT_POLICIES_DIR) -> dict[str, int]
     if not chunks:
         raise RuntimeError(f"No policy chunks found in {policies_dir}")
 
-    collection = get_policy_collection(create=True)
+    collection = get_policy_collection(create=True, reset_on_model_change=True)
 
     desired_ids = [c.chunk_id for c in chunks]
     existing = collection.get(include=[])

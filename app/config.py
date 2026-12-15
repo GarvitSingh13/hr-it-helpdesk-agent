@@ -25,7 +25,7 @@ class Settings(BaseSettings):
     google_api_key: str = ""
 
     # RAG
-    embedding_model: str = "all-MiniLM-L6-v2"
+    embedding_model: str = "BAAI/bge-small-en-v1.5"
     chroma_persist_dir: str = str(PROJECT_ROOT / "data" / "chroma_db")
     chroma_collection_name: str = "hr_it_policies"
     rag_similarity_threshold: float = 0.40
