@@ -19,10 +19,11 @@ class Settings(BaseSettings):
 
     # LLM
     llm_provider: str = "gemini"
-    llm_model: str = "gemini-4-hydrogen"
-    llm_fallback_models: str = "gemini-3.5-flash-lite"
+    llm_model: str = "gemini-3.5-flash-lite"
+    llm_fallback_models: str = "gemini-3.8-flash,gemini-4-hydrogen"
     llm_fallback_model: str = ""  # Legacy single-model fallback alias if set
     guardrail_model: str = "gemini-3.5-flash-lite"
+    llm_rpm_limits: str = "gemini-3.5-flash-lite:12,gemini-3.8-flash:4,gemini-4-hydrogen:4"
     google_api_key: str = ""
 
     def get_fallback_models(self) -> list[str]:
@@ -36,6 +37,22 @@ class Settings(BaseSettings):
         """Return deduplicated [primary, *fallbacks] model chain in priority order."""
         chain = [self.llm_model.strip(), *self.get_fallback_models()]
         return list(dict.fromkeys(m for m in chain if m))
+
+    def get_rpm_limits(self) -> dict[str, int]:
+        """Parse comma-separated model:rpm pairs from LLM_RPM_LIMITS."""
+        limits: dict[str, int] = {}
+        for item in self.llm_rpm_limits.split(","):
+            item = item.strip()
+            if ":" not in item:
+                continue
+            model, raw_rpm = item.rsplit(":", 1)
+            try:
+                rpm = int(raw_rpm.strip())
+                if rpm > 0:
+                    limits[model.strip()] = rpm
+            except ValueError:
+                continue
+        return limits
 
     # RAG
     embedding_model: str = "BAAI/bge-small-en-v1.5"

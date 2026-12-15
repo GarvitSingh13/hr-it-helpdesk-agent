@@ -26,11 +26,11 @@ PHONE_RE = re.compile(
 
 # Salary in explicit compensation context (preserves label, redacts amount)
 SALARY_CONTEXT_RE = re.compile(
-    r"(\b(?:salary|salary_inr|ctc|compensation|annual\s+pay|monthly\s+pay|gross\s+pay|pay\s+package|income|remuneration|earns)\b"
+    r"(\b(?:salary|salary_inr|ctc|compensation|annual\s+pay|monthly\s+pay|gross\s+pay|pay\s+package|income|remuneration|earns|makes|paid)\b"
     r"[^\n\d\[\]]{0,25}?)"
-    r"((?:INR|Rs\.?|₹|\$)\s*[\d,]+(?:\.\d+)?(?:\s*(?:LPA|per\s+annum|p\.a\.|/year|/yr|INR))?"
-    r"|[\d,]+(?:\.\d+)?\s*(?:LPA|INR|Rs\.?|per\s+annum|p\.a\.)"
-    r"|[\d,]{5,}(?:\.\d+)?)",
+    r"((?:INR|Rs\.?|₹|\$)\s*[\d,]+(?:\.\d+)?(?:\s*(?:LPA|per\s+annum|p\.a\.|a\s+year|per\s+year|/year|/yr|INR))?"
+    r"|[\d,]+(?:\.\d+)?\s*(?:LPA|INR|Rs\.?|per\s+annum|p\.a\.|a\s+year|per\s+year)"
+    r"|[\d,]{5,}(?:\.\d+)?(?:\s*(?:a\s+year|per\s+year|per\s+annum|p\.a\.))?)",
     re.I,
 )
 

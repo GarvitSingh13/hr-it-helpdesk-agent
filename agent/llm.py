@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import deque
 import logging
 import re
 import threading
@@ -18,6 +19,9 @@ logger = logging.getLogger(__name__)
 
 _COOLDOWN_LOCK = threading.Lock()
 _MODEL_COOLDOWNS: dict[str, float] = {}
+
+_PACER_LOCK = threading.Lock()
+_MODEL_CALL_TIMESTAMPS: dict[str, deque[float]] = {}
 
 RETRY_DELAY_RE = re.compile(r"retry(?:\s+in\s+|Delay['\":\s]+)(\d+(?:\.\d+)?)\s*s", re.I)
 
@@ -52,9 +56,40 @@ class AllModelsUnavailableError(RuntimeError):
 
 
 def clear_model_cooldowns() -> None:
-    """Clear all remembered 429 model cooldowns (mainly for testing)."""
+    """Clear all remembered 429 model cooldowns and rate-pacer windows (mainly for testing)."""
     with _COOLDOWN_LOCK:
         _MODEL_COOLDOWNS.clear()
+    with _PACER_LOCK:
+        _MODEL_CALL_TIMESTAMPS.clear()
+
+
+def pace_model_call(model_name: str, settings: Settings | None = None) -> float:
+    """Sleep only when needed to stay under the configured per-model RPM limit."""
+    cfg = settings or get_settings()
+    rpm_limit = cfg.get_rpm_limits().get(model_name)
+    if not rpm_limit or rpm_limit <= 0:
+        return 0.0
+
+    slept = 0.0
+    while True:
+        with _PACER_LOCK:
+            now = time.monotonic()
+            window = _MODEL_CALL_TIMESTAMPS.setdefault(model_name, deque())
+            while window and (now - window[0]) >= 60.0:
+                window.popleft()
+            if len(window) < rpm_limit:
+                window.append(now)
+                return slept
+            wait_seconds = max(0.05, 60.0 - (now - window[0]) + 0.05)
+
+        logger.info(
+            "Rate pacer: sleeping %.2fs to stay within %d RPM for '%s'.",
+            wait_seconds,
+            rpm_limit,
+            model_name,
+        )
+        time.sleep(wait_seconds)
+        slept += wait_seconds
 
 
 def mark_model_cooldown(model_name: str, seconds: float) -> None:
@@ -200,6 +235,7 @@ def invoke_with_model_chain(
         runnable = model.bind_tools(list(tools)) if tools else model
 
         try:
+            pace_model_call(model_name, cfg)
             calls_made += 1
             response = runnable.invoke(list(messages))
             used_fallback = idx > 0 or model_name != cfg.llm_model
@@ -222,6 +258,7 @@ def invoke_with_model_chain(
                 )
                 time.sleep(backoff_seconds)
                 try:
+                    pace_model_call(model_name, cfg)
                     calls_made += 1
                     response = runnable.invoke(list(messages))
                     used_fallback = idx > 0 or model_name != cfg.llm_model

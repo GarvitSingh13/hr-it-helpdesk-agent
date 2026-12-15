@@ -1,5 +1,9 @@
-# Phase 1-6 dependencies (expanded & pinned as subsequent phases are verified)
+# Phase 1-7 dependencies (expanded & pinned as subsequent phases are verified)
+av==18.1.1
 chromadb==1.5.9
+ctranslate2==4.9.3
+edge-tts==7.4.2
+faster-whisper==1.2.1
 google-genai==3.9.0
 langchain-core==1.9.5
 langchain-google-genai==4.6.0

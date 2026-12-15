@@ -1,7 +1,8 @@
-"""Streamlit UI for the AcmeCorp HR/IT Helpdesk Agent (Phase 6: Text + Confirmation)."""
+"""Streamlit UI for the AcmeCorp HR/IT Helpdesk Agent (Text + Voice)."""
 
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 import sys
 
@@ -15,6 +16,8 @@ import streamlit as st
 from agent.llm import get_active_cooldowns
 from app.config import get_settings
 from app.pipeline import SERVICE_BUSY_MESSAGE, PipelineResponse, handle_query
+from voice.stt import transcribe_audio_bytes
+from voice.tts import build_tts_provider
 
 EMPLOYEE_IDS = [f"E{i}" for i in range(101, 111)]
 ROLE_OPTIONS = {
@@ -34,6 +37,10 @@ def _init_state(default_emp: str, default_role: str) -> None:
         st.session_state.pending_ticket = None
     if "llm_calls_count" not in st.session_state:
         st.session_state.llm_calls_count = 0
+    if "last_audio_hash" not in st.session_state:
+        st.session_state.last_audio_hash = None
+    if "voice_notice" not in st.session_state:
+        st.session_state.voice_notice = ""
 
 
 def _reset_conversation(emp_id: str, role_value: str) -> None:
@@ -43,7 +50,11 @@ def _reset_conversation(emp_id: str, role_value: str) -> None:
     st.session_state.pending_ticket = None
 
 
-def _append_assistant_response(res: PipelineResponse) -> None:
+def _append_assistant_response(
+    res: PipelineResponse,
+    audio_bytes: bytes | None = None,
+    tts_error: str | None = None,
+) -> None:
     st.session_state.llm_calls_count += res.llm_calls_made
     st.session_state.messages.append(
         {
@@ -56,10 +67,43 @@ def _append_assistant_response(res: PipelineResponse) -> None:
             "model_used": res.model_used,
             "used_fallback_model": res.used_fallback_model,
             "created_ticket": res.created_ticket,
+            "audio_bytes": audio_bytes,
+            "tts_error": tts_error,
         }
     )
     st.session_state.history.append({"role": "assistant", "content": res.answer})
     st.session_state.pending_ticket = res.pending_ticket
+
+
+def _run_pipeline_safely(
+    user_text: str,
+    selected_emp: str,
+    selected_role: str,
+    input_channel: str,
+    pending_ticket: dict | None,
+    ticket_confirmed: bool,
+    active_settings,
+) -> PipelineResponse:
+    try:
+        return handle_query(
+            user_text=user_text,
+            session_employee_id=selected_emp,
+            session_role=selected_role,
+            input_channel=input_channel,
+            history=st.session_state.history[:-1],
+            pending_ticket=pending_ticket,
+            ticket_confirmed=ticket_confirmed,
+            settings=active_settings,
+        )
+    except Exception:
+        return PipelineResponse(
+            answer=SERVICE_BUSY_MESSAGE,
+            spoken_text=SERVICE_BUSY_MESSAGE,
+            citations=[],
+            blocked=True,
+            block_category="service_unavailable",
+            pending_ticket=pending_ticket,
+        )
 
 
 def main() -> None:
@@ -102,7 +146,11 @@ def main() -> None:
 
         st.divider()
         st.header("Voice Mode")
-        st.info("🎙️ Voice input (faster-whisper) & spoken playback (edge-tts) — coming in Phase 7.")
+        st.caption(
+            f"STT: `faster-whisper ({settings.whisper_model_size})` | "
+            f"TTS: `{settings.tts_provider}` (`{settings.tts_voice}`)"
+        )
+        st.caption("If microphone permission is denied in your browser, allow mic access in the address bar or use text chat.")
 
     _init_state(selected_emp, selected_role)
     if st.session_state.active_identity != (selected_emp, selected_role):
@@ -135,6 +183,11 @@ def main() -> None:
                                 f"(`{cit['source_file']}`, score: `{cit['score']}`)"
                             )
 
+                if msg.get("audio_bytes"):
+                    st.audio(msg["audio_bytes"], format="audio/mp3")
+                elif msg.get("tts_error"):
+                    st.caption(f"🔇 {msg['tts_error']}")
+
                 if msg.get("model_used"):
                     fb_tag = " (fallback)" if msg.get("used_fallback_model") else ""
                     st.caption(f"Answered by: `{msg['model_used']}`{fb_tag}")
@@ -159,26 +212,15 @@ def main() -> None:
                 st.session_state.messages.append({"role": "user", "content": confirm_msg})
                 st.session_state.history.append({"role": "user", "content": confirm_msg})
                 with st.spinner("Creating ticket via MCP..."):
-                    try:
-                        res = handle_query(
-                            user_text=confirm_msg,
-                            session_employee_id=selected_emp,
-                            session_role=selected_role,
-                            input_channel="text",
-                            history=st.session_state.history[:-1],
-                            pending_ticket=pt,
-                            ticket_confirmed=True,
-                            settings=active_settings,
-                        )
-                    except Exception:
-                        res = PipelineResponse(
-                            answer=SERVICE_BUSY_MESSAGE,
-                            spoken_text=SERVICE_BUSY_MESSAGE,
-                            citations=[],
-                            blocked=True,
-                            block_category="service_unavailable",
-                            pending_ticket=pt,
-                        )
+                    res = _run_pipeline_safely(
+                        user_text=confirm_msg,
+                        selected_emp=selected_emp,
+                        selected_role=selected_role,
+                        input_channel="text",
+                        pending_ticket=pt,
+                        ticket_confirmed=True,
+                        active_settings=active_settings,
+                    )
                 _append_assistant_response(res)
                 st.rerun()
 
@@ -187,6 +229,47 @@ def main() -> None:
                 cancel_note = "Ticket creation cancelled."
                 st.session_state.messages.append({"role": "assistant", "content": cancel_note})
                 st.session_state.history.append({"role": "assistant", "content": cancel_note})
+                st.rerun()
+
+    # Voice recorder + text chat input
+    if st.session_state.voice_notice:
+        st.warning(st.session_state.voice_notice)
+        st.session_state.voice_notice = ""
+
+    audio_value = st.audio_input(
+        "Ask by voice (click mic to record)",
+        help="Requires browser microphone permission. Silence or unclear audio will prompt you to retry or type.",
+    )
+    if audio_value is not None:
+        raw_audio = audio_value.getvalue()
+        audio_hash = hashlib.sha256(raw_audio).hexdigest()
+        if audio_hash != st.session_state.last_audio_hash:
+            st.session_state.last_audio_hash = audio_hash
+            with st.spinner("Transcribing audio locally with faster-whisper..."):
+                stt_res = transcribe_audio_bytes(raw_audio, settings=active_settings)
+            if stt_res.status != "ok":
+                st.session_state.voice_notice = stt_res.error_message
+                st.rerun()
+            else:
+                transcript = stt_res.text
+                st.session_state.messages.append(
+                    {"role": "user", "content": f"🎙️ *Voice transcript:* {transcript}"}
+                )
+                st.session_state.history.append({"role": "user", "content": transcript})
+                with st.spinner("Thinking and preparing spoken reply..."):
+                    res = _run_pipeline_safely(
+                        user_text=transcript,
+                        selected_emp=selected_emp,
+                        selected_role=selected_role,
+                        input_channel="voice",
+                        pending_ticket=st.session_state.pending_ticket,
+                        ticket_confirmed=False,
+                        active_settings=active_settings,
+                    )
+                    tts_audio, tts_err = build_tts_provider(active_settings).synthesize_safe(
+                        res.spoken_text
+                    )
+                _append_assistant_response(res, audio_bytes=tts_audio, tts_error=tts_err)
                 st.rerun()
 
     # Chat input
@@ -199,26 +282,15 @@ def main() -> None:
 
         with st.chat_message("assistant"):
             with st.spinner("Thinking..."):
-                try:
-                    res = handle_query(
-                        user_text=prompt,
-                        session_employee_id=selected_emp,
-                        session_role=selected_role,
-                        input_channel="text",
-                        history=st.session_state.history[:-1],
-                        pending_ticket=st.session_state.pending_ticket,
-                        ticket_confirmed=False,
-                        settings=active_settings,
-                    )
-                except Exception:
-                    res = PipelineResponse(
-                        answer=SERVICE_BUSY_MESSAGE,
-                        spoken_text=SERVICE_BUSY_MESSAGE,
-                        citations=[],
-                        blocked=True,
-                        block_category="service_unavailable",
-                        pending_ticket=st.session_state.pending_ticket,
-                    )
+                res = _run_pipeline_safely(
+                    user_text=prompt,
+                    selected_emp=selected_emp,
+                    selected_role=selected_role,
+                    input_channel="text",
+                    pending_ticket=st.session_state.pending_ticket,
+                    ticket_confirmed=False,
+                    active_settings=active_settings,
+                )
             _append_assistant_response(res)
         st.rerun()
 

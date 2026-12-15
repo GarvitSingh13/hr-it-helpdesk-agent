@@ -13,6 +13,7 @@ from guardrails.input_guard import GuardrailDecision, check_input_guardrails
 from guardrails.logger import log_guardrail_event
 from guardrails.output_guard import redact_pii
 from mcp_server.client import MCPHelpdeskClient
+from voice.tts import prepare_text_for_speech
 
 
 @dataclass
@@ -42,14 +43,8 @@ SERVICE_BUSY_MESSAGE = (
 
 
 def format_spoken_text(answer: str, citations: list[dict[str, Any]]) -> str:
-    """Build concise speech-friendly text with brief source attribution (always PII-redacted)."""
-    clean_answer = answer.replace("**", "").replace("`", "").strip()
-    if citations:
-        brief_sources = ", ".join(f"{c['document']} ({c['section']})" for c in citations[:2])
-        spoken = f"{clean_answer} Sources: {brief_sources}."
-    else:
-        spoken = clean_answer
-    return redact_pii(spoken).text
+    """Build concise speech-friendly text with brief sources and privacy-safe placeholders."""
+    return prepare_text_for_speech(answer, citations=citations)
 
 
 def handle_query(
@@ -83,7 +78,7 @@ def handle_query(
         safe_msg = redact_pii(decision.user_facing_message).text
         return PipelineResponse(
             answer=safe_msg,
-            spoken_text=safe_msg,
+            spoken_text=format_spoken_text(safe_msg, []),
             citations=[],
             blocked=True,
             block_category=decision.category,
