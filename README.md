@@ -238,3 +238,15 @@ Run timestamp (UTC): `2026-12-16T06:04:54.151889+00:00`
 
 ## Hardest part and what I'd improve
 
+**The problem.** The hardest part was deciding when the agent should say "that's not in our policies". A single similarity threshold could not do it: questions close to HR topics but not covered scored as high as, or higher than, some real ones. Paternity leave scored 0.7451, while a real question about PTO rollover scored only 0.6183.
+
+**What I tried.** My first setup used all-MiniLM-L6-v2 with a 0.40 threshold. It missed shorthand like "CLs", so I benchmarked bge-small-en-v1.5 with its query prefix on 29 test cases. 12 of those were new questions, and I did not edit the policy documents after seeing their scores, so I wasn't tuning to my own tests. The groups still overlapped.
+
+**What I decided.** I kept 0.61 only as a loose floor and made strict grounding the main gate: the agent answers only from retrieved text, otherwise it says the topic isn't covered and offers a ticket. In the final evaluation all 10 questions passed, and the pets question was refused without inventing a policy. In a separate run on the 12 uncovered questions (tests/agent_check_results.md, 2026-12-16), it refused all 12 without inventing a policy, including 6 that cleared the retrieval floor.
+
+This project was built with Antigravity as the coding assistant and Claude as a reviewer. I directed each phase, reviewed the results and tested it myself.
+
+### What I'd improve
+
+I'd add a cross-encoder reranker over the top chunks, combine keyword (BM25) and vector search so shorthand like "CL" and "PTO" matches directly, build a larger labelled test set with more unanswerable edge cases, and add a separate answerability check before generating an answer.
+
