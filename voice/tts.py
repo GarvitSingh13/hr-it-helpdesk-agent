@@ -38,12 +38,21 @@ def _run_coro_sync(coro: Any) -> Any:
         return pool.submit(asyncio.run, coro).result()
 
 
+SENTENCE_SPLIT_RE = re.compile(r"(?<!\bRs)(?<!\bDr)(?<!\bMr)(?<!\bMs)(?<=[.!?])\s+(?=[A-Z0-9\"'])")
+
+
+def _split_sentences(text: str) -> list[str]:
+    if not text:
+        return []
+    return [s.strip() for s in SENTENCE_SPLIT_RE.split(text) if s.strip()]
+
+
 def prepare_text_for_speech(
     text: str,
     citations: list[dict[str, Any]] | None = None,
-    max_chars: int = 480,
+    max_words: int = 35,
 ) -> str:
-    """Format redacted answer for natural, concise speech without URLs, paths, or bracket tags."""
+    """Format redacted answer for brief speech (~25-35 words) without URLs, paths, or scores."""
     safe = redact_pii(text).text
     safe = REDACTED_TOKEN_RE.sub("hidden for privacy", safe)
     safe = MARKDOWN_LINK_RE.sub(r"\1", safe)
@@ -52,28 +61,74 @@ def prepare_text_for_speech(
     safe = URL_RE.sub("the self-service portal", safe)
     safe = FILE_PATH_RE.sub("the policy document", safe)
 
-    # Strip Markdown syntax and normalize bullet lists into flowing speech
+    # Strip Markdown syntax and normalize bullet/numbered lists into flowing sentences
     cleaned_lines: list[str] = []
     for raw_line in safe.splitlines():
-        line = re.sub(r"^\s*[-*#>]+\s*", "", raw_line).strip()
+        line = re.sub(r"^\s*(?:[-*#>]+|\d+[.)])\s*", "", raw_line).strip()
         line = line.replace("**", "").replace("__", "").replace("`", "")
         line = re.sub(r"\(\s*(?:see\s*)?\)", "", line, flags=re.I)
         line = re.sub(r"\s+([.,;!?])", r"\1", line)
-        line = re.sub(r"\s{2,}", " ", line).strip().rstrip(":")
-        if line:
+        line = re.sub(r"\s{2,}", " ", line).strip()
+        if not line:
+            continue
+        # Keep a trailing colon as a lead-in so short headings merge with the next sentence
+        if line.endswith(":"):
+            cleaned_lines.append(line)
+        else:
             if line[-1] not in ".!?":
                 line += "."
             cleaned_lines.append(line)
 
-    body = " ".join(cleaned_lines).strip()
-    if len(body) > max_chars:
-        cut = body[:max_chars].rsplit(".", 1)[0].strip()
-        body = (cut + ".") if cut else body[:max_chars].rstrip() + "..."
+    # Merge any trailing-colon lead-in with its following line cleanly
+    merged_lines: list[str] = []
+    i = 0
+    while i < len(cleaned_lines):
+        curr = cleaned_lines[i]
+        if curr.endswith(":") and i + 1 < len(cleaned_lines):
+            nxt = cleaned_lines[i + 1]
+            merged_lines.append(f"{curr[:-1]}, {nxt}")
+            i += 2
+        else:
+            if curr.endswith(":"):
+                curr = curr[:-1] + "."
+            merged_lines.append(curr)
+            i += 1
 
-    if citations:
-        brief = ", ".join(f"{c['document']}, {c['section']}" for c in citations[:2])
-        return f"{body} Sources: {brief}." if body else f"Sources: {brief}."
-    return body
+    body = " ".join(merged_lines).strip()
+    sentences = _split_sentences(body)
+
+    source_suffix = ""
+    if citations and citations[0].get("document"):
+        source_suffix = f"From the {citations[0]['document']}."
+
+    tail_suffix = "The full answer is on screen."
+
+    full_parts = [p for p in (body, source_suffix) if p]
+    full_text = " ".join(full_parts)
+    if len(full_text.split()) <= max_words:
+        return full_text
+
+    # Long answer: keep first 1 or 2 complete sentences within budget, never cutting mid-sentence
+    reserved_words = len(source_suffix.split()) + len(tail_suffix.split())
+    body_budget = max(1, max_words - reserved_words)
+
+    selected: list[str] = []
+    used_words = 0
+    for sent in sentences[:2]:
+        w_count = len(sent.split())
+        if not selected:
+            selected.append(sent)
+            used_words = w_count
+        elif used_words + w_count <= body_budget:
+            selected.append(sent)
+            used_words += w_count
+        else:
+            break
+
+    short_body = " ".join(selected).strip()
+    was_truncated = len(selected) < len(sentences)
+    parts = [p for p in (short_body, source_suffix, tail_suffix if was_truncated else "") if p]
+    return " ".join(parts)
 
 
 class TTSProvider(ABC):

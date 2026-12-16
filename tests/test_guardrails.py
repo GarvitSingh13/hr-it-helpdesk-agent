@@ -125,7 +125,7 @@ def test_voice_and_text_share_exact_same_pipeline(tmp_path):
     assert "[REDACTED_EMAIL]" in voice_ok.answer
     assert "hidden for privacy" in voice_ok.spoken_text
     assert "priya.nair@acmecorp.example" not in voice_ok.spoken_text
-    assert "Sources: Leave Policy, Casual Leave (CL)." in voice_ok.spoken_text
+    assert "From the Leave Policy." in voice_ok.spoken_text
     assert voice_ok.llm_calls_made == 3
 
 

@@ -52,19 +52,47 @@ def test_prepare_text_for_speech_rewrites_urls_and_paths_cleanly():
         assert "at ." not in spoken
 
 
-def test_prepare_text_for_speech_redacts_privacy_tags_and_adds_brief_sources():
+def test_prepare_text_for_speech_redacts_privacy_tags_and_adds_short_source():
     spoken = prepare_text_for_speech(
         "Email: priya.nair@acmecorp.example and Salary: INR 18,50,000.",
         citations=[
-            {"document": "Leave Policy", "section": "Casual Leave (CL)"},
-            {"document": "Work From Home Policy", "section": "Hybrid Work Eligibility"},
-            {"document": "Onboarding Policy", "section": "First-Week Orientation"},
+            {"document": "Leave Policy", "section": "Casual Leave (CL)", "score": 0.81},
+            {"document": "Work From Home Policy", "section": "Hybrid Work Eligibility", "score": 0.72},
         ],
     )
     assert "[REDACTED_" not in spoken
     assert "hidden for privacy" in spoken
-    assert "Sources: Leave Policy, Casual Leave (CL), Work From Home Policy, Hybrid Work Eligibility." in spoken
-    assert "Onboarding Policy" not in spoken
+    assert "From the Leave Policy." in spoken
+    assert "0.81" not in spoken
+    assert "The full answer is on screen." not in spoken
+
+
+def test_prepare_text_for_speech_speaks_short_answer_in_full():
+    spoken = prepare_text_for_speech(
+        "Full-time employees get 12 days of casual leave per year.",
+        citations=[{"document": "Leave Policy", "section": "Casual Leave (CL)", "score": 0.8071}],
+    )
+    assert spoken == "Full-time employees get 12 days of casual leave per year. From the Leave Policy."
+    assert len(spoken.split()) <= 35
+
+
+def test_prepare_text_for_speech_caps_long_answer_at_sentence_boundary():
+    long_answer = (
+        "Full-time employees receive 12 days of casual leave per calendar year. "
+        "It accrues at 1 day per month and is credited upfront on January 1. "
+        "Unused casual leave does not carry forward to the next year and cannot be encashed. "
+        "Sick leave is separate and gives 10 days per year with a medical certificate after 3 days."
+    )
+    spoken = prepare_text_for_speech(
+        long_answer,
+        citations=[{"document": "Leave Policy", "section": "Casual Leave (CL)", "score": 0.8071}],
+    )
+    words = spoken.split()
+    assert 20 <= len(words) <= 35, f"Expected ~25-35 words, got {len(words)}: {spoken}"
+    assert "From the Leave Policy." in spoken
+    assert spoken.endswith("The full answer is on screen.")
+    assert "Sick leave is separate" not in spoken
+    assert "Unused casual leave" not in spoken
 
 
 def test_stt_handles_silence_empty_and_corrupt_audio():
