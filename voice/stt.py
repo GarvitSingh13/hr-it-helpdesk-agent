@@ -38,6 +38,12 @@ def _load_whisper_model(model_size: str, compute_type: str) -> WhisperModel:
     return WhisperModel(model_size, device="cpu", compute_type=compute_type)
 
 
+def preload_whisper_model(settings: Settings | None = None) -> WhisperModel:
+    """Eagerly load and cache the configured Whisper model at app startup."""
+    cfg = settings or get_settings()
+    return _load_whisper_model(cfg.whisper_model_size, cfg.whisper_compute_type)
+
+
 def _decode_to_mono_16k(audio_bytes: bytes) -> tuple[np.ndarray, float]:
     """Decode WAV/WebM/MP3/OGG bytes to 16kHz mono float32 PCM using bundled PyAV."""
     resampler = av.AudioResampler(format="flt", layout="mono", rate=16000)

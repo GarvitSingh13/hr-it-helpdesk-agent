@@ -14,9 +14,16 @@ from app.config import Settings, get_settings
 from guardrails.output_guard import redact_pii
 
 REDACTED_TOKEN_RE = re.compile(r"\[REDACTED_[A-Z_]+\]")
-URL_RE = re.compile(r"https?://\S+|\b[\w.-]+\.(?:example|com|org|net|io|dev)(?:/\S*)?", re.I)
-FILE_PATH_RE = re.compile(
-    r"(?:[A-Za-z]:\\[^\s]+|/(?:[\w.-]+/)+[\w.-]+|\b(?:[\w.-]+/)*\d{2}_[a-z0-9_]+\.md\b)",
+URL_PATTERN = r"https?://\S+|\b[\w.-]+\.(?:example|com|org|net|io|dev)(?:/\S*)?"
+FILE_PATH_PATTERN = r"(?:[A-Za-z]:\\[^\s)]+|/(?:[\w.-]+/)+[\w.-]+|\b(?:[\w.-]+/)*\d{2}_[a-z0-9_]+\.md\b)"
+URL_RE = re.compile(URL_PATTERN, re.I)
+FILE_PATH_RE = re.compile(FILE_PATH_PATTERN, re.I)
+PAREN_REF_RE = re.compile(
+    rf"\(\s*(?:(?:see|at|via|check|in)\s+)?(?:{URL_PATTERN}|{FILE_PATH_PATTERN})\s*\)",
+    re.I,
+)
+TRAILING_REF_RE = re.compile(
+    rf"(?:,?\s*\b(?:or\s+see|and\s+see|see|at|on|via|from|under|in)\b\s*)+(?:{URL_PATTERN}|{FILE_PATH_PATTERN})(?=\s*(?:[.,;!?]|$))",
     re.I,
 )
 MARKDOWN_LINK_RE = re.compile(r"\[([^\]]+)\]\([^)]+\)")
@@ -40,8 +47,10 @@ def prepare_text_for_speech(
     safe = redact_pii(text).text
     safe = REDACTED_TOKEN_RE.sub("hidden for privacy", safe)
     safe = MARKDOWN_LINK_RE.sub(r"\1", safe)
-    safe = URL_RE.sub("", safe)
-    safe = FILE_PATH_RE.sub("", safe)
+    safe = PAREN_REF_RE.sub("", safe)
+    safe = TRAILING_REF_RE.sub("", safe)
+    safe = URL_RE.sub("the self-service portal", safe)
+    safe = FILE_PATH_RE.sub("the policy document", safe)
 
     # Strip Markdown syntax and normalize bullet lists into flowing speech
     cleaned_lines: list[str] = []
@@ -49,6 +58,7 @@ def prepare_text_for_speech(
         line = re.sub(r"^\s*[-*#>]+\s*", "", raw_line).strip()
         line = line.replace("**", "").replace("__", "").replace("`", "")
         line = re.sub(r"\(\s*(?:see\s*)?\)", "", line, flags=re.I)
+        line = re.sub(r"\s+([.,;!?])", r"\1", line)
         line = re.sub(r"\s{2,}", " ", line).strip().rstrip(":")
         if line:
             if line[-1] not in ".!?":

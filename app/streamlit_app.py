@@ -16,8 +16,14 @@ import streamlit as st
 from agent.llm import get_active_cooldowns
 from app.config import get_settings
 from app.pipeline import SERVICE_BUSY_MESSAGE, PipelineResponse, handle_query
-from voice.stt import transcribe_audio_bytes
+from voice.stt import preload_whisper_model, transcribe_audio_bytes
 from voice.tts import build_tts_provider
+
+
+@st.cache_resource(show_spinner="Loading speech-to-text model...")
+def _preload_models_once() -> None:
+    """Preload the local faster-whisper model once when the Streamlit server starts."""
+    preload_whisper_model(get_settings())
 
 EMPLOYEE_IDS = [f"E{i}" for i in range(101, 111)]
 ROLE_OPTIONS = {
@@ -109,6 +115,7 @@ def _run_pipeline_safely(
 def main() -> None:
     st.set_page_config(page_title="AcmeCorp HR/IT Helpdesk", page_icon="🛡️", layout="centered")
     settings = get_settings()
+    _preload_models_once()
 
     st.title("AcmeCorp HR & IT Helpdesk Agent")
     st.caption("RAG Policy Search • PostgreSQL MCP Tools • Input/Output Guardrails")

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 from agent.access_control import RoleType
@@ -74,6 +75,7 @@ def handle_query(
             input_channel=input_channel,
             category=decision.category,
             message_snippet=user_text,
+            log_path=Path(cfg.audit_log_path),
         )
         safe_msg = redact_pii(decision.user_facing_message).text
         return PipelineResponse(
@@ -124,6 +126,7 @@ def handle_query(
             input_channel=input_channel,
             category="service_unavailable",
             message_snippet=user_text,
+            log_path=Path(cfg.audit_log_path),
         )
         return PipelineResponse(
             answer=SERVICE_BUSY_MESSAGE,
@@ -146,6 +149,7 @@ def handle_query(
             input_channel=input_channel,
             category="service_unavailable",
             message_snippet=user_text,
+            log_path=Path(cfg.audit_log_path),
         )
         return PipelineResponse(
             answer=SERVICE_BUSY_MESSAGE,
@@ -176,6 +180,7 @@ def handle_query(
                 "redacted_types": redaction.redacted_types,
                 "redaction_count": redaction.redaction_count,
             },
+            log_path=Path(cfg.audit_log_path),
         )
 
     return PipelineResponse(
