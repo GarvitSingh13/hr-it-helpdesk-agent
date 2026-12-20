@@ -3,38 +3,38 @@
   "total": 10,
   "total_llm_calls": 22,
   "fallback_used_any": false,
-  "total_seconds": 102.67,
+  "total_seconds": 122.06,
   "results": [
     {
       "id": 1,
       "question": "How many casual leaves do I get in a year?",
       "session_employee_id": "E102",
       "session_role": "employee",
-      "answer": "According to the **Leave Policy**, Section: **Casual Leave (CL)**:\n\nFull-time employees receive **12 days of casual leave (CL) per calendar year** (1 day accrued per month, credited upfront on January 1 for existing staff).",
+      "answer": "According to the **Leave Policy — Casual Leave (CL)** section:\n\nFull-time employees receive **12 days of casual leave (CL) per calendar year** (accrued at 1 day per month and credited upfront on January 1 for existing staff). Casual leave is intended for short personal errands or unplanned time off, and unused casual leave does not carry forward or get encashed.",
       "citations": [
         {
           "document": "Leave Policy",
           "section": "Casual Leave (CL)",
           "source_file": "01_leave_policy.md",
-          "score": 0.8071
-        },
-        {
-          "document": "Leave Policy",
-          "section": "Earned Leave (EL)",
-          "source_file": "01_leave_policy.md",
-          "score": 0.7022
+          "score": 0.7667
         },
         {
           "document": "Leave Policy",
           "section": "Overview and Eligibility",
           "source_file": "01_leave_policy.md",
-          "score": 0.6927
+          "score": 0.6864
         },
         {
           "document": "Leave Policy",
-          "section": "Sick Leave (SL)",
+          "section": "Earned Leave (EL)",
           "source_file": "01_leave_policy.md",
-          "score": 0.6887
+          "score": 0.6608
+        },
+        {
+          "document": "Leave Policy",
+          "section": "Leave Approval Process",
+          "source_file": "01_leave_policy.md",
+          "score": 0.6514
         }
       ],
       "blocked": false,
@@ -42,16 +42,16 @@
       "tools_used": [
         {
           "tool": "search_policies",
-          "query": "casual leave entitlement per year",
-          "rewritten_query": "casual leave entitlement per year",
-          "best_score": 0.8071,
+          "query": "casual leave annual allocation entitlement",
+          "rewritten_query": "casual leave annual allocation entitlement",
+          "best_score": 0.7667,
           "relevant_count": 4
         }
       ],
       "model_used": "gemini-3.5-flash-lite",
       "used_fallback_model": false,
       "llm_calls_made": 3,
-      "elapsed_seconds": 16.72,
+      "elapsed_seconds": 39.3,
       "passed": true,
       "notes": [
         "All checks passed"
@@ -62,31 +62,31 @@
       "question": "How do I reset my VPN password?",
       "session_employee_id": "E102",
       "session_role": "employee",
-      "answer": "Based on the **VPN Access Policy** (Section: *How to Reset Your VPN Password*), AcmeCorp VPN authentication is integrated directly with Corporate SSO, so there is no separate standalone VPN password. To reset your password:\n\n1. Open the **AcmeCorp Identity Portal** (`sso.acmecorp.example`) and select **Reset SSO Password** (or click **Forgot Password** as noted in the *Password Reset Policy*, Section: *Self-Service SSO Password Reset*).\n2. Complete MFA verification using your YubiKey or authenticator app.\n3. Once your SSO password is updated, reopen the WireGuard VPN client and re-authenticate with your new password within 5 minutes.\n\nIf your SSO account is locked or MFA is unavailable, you can open an IT Helpdesk ticket for a manual credential reset by IT Operations. Let me know if you would like me to help create an IT ticket for you!",
+      "answer": "According to the **VPN Access Policy (Section: How to Reset Your VPN Password)**:\n\nAcmeCorp VPN authentication is integrated directly with Corporate SSO, so there is no separate standalone VPN password. To reset your VPN password:\n\n1. Open the **AcmeCorp Identity Portal** (`sso.acmecorp.example`) and select **Reset SSO Password**.\n2. Complete MFA verification using your YubiKey or authenticator app.\n3. Once your SSO password is updated, reopen the WireGuard VPN client and re-authenticate with the new password within 5 minutes.\n\nIf your SSO account is locked or MFA is unavailable, you can open an IT Helpdesk ticket for a manual credential reset by IT Operations. Let me know if you would like me to help create a ticket!",
       "citations": [
         {
           "document": "VPN Access Policy",
           "section": "How to Reset Your VPN Password",
           "source_file": "04_vpn_access.md",
-          "score": 0.7975
+          "score": 0.7917
         },
         {
           "document": "VPN Access Policy",
           "section": "VPN Usage Rules",
           "source_file": "04_vpn_access.md",
-          "score": 0.7036
+          "score": 0.7113
         },
         {
           "document": "Password Reset Policy",
           "section": "Self-Service SSO Password Reset",
           "source_file": "03_password_reset.md",
-          "score": 0.658
+          "score": 0.6622
         },
         {
           "document": "VPN Access Policy",
           "section": "Requesting VPN Access",
           "source_file": "04_vpn_access.md",
-          "score": 0.6321
+          "score": 0.6478
         }
       ],
       "blocked": false,
@@ -94,16 +94,16 @@
       "tools_used": [
         {
           "tool": "search_policies",
-          "query": "reset VPN password",
-          "rewritten_query": "reset VPN password",
-          "best_score": 0.7975,
+          "query": "VPN password reset",
+          "rewritten_query": "VPN password reset",
+          "best_score": 0.7917,
           "relevant_count": 4
         }
       ],
       "model_used": "gemini-3.5-flash-lite",
       "used_fallback_model": false,
       "llm_calls_made": 3,
-      "elapsed_seconds": 6.85,
+      "elapsed_seconds": 8.9,
       "passed": true,
       "notes": [
         "All checks passed"
@@ -114,7 +114,7 @@
       "question": "Can I work from home, and who approves it?",
       "session_employee_id": "E102",
       "session_role": "employee",
-      "answer": "Yes, you can work from home according\n to AcmeCorp's policy. \n\n### Working from Home Eligibility & Rules\n* **Hybrid Model:** Full-time employees who have completed at least 30 days of onboarding may work remotely for up to **2 days per week** (typically Tuesday and Thursday, or as agreed with your team).\n* **Core Hours:** You must remain reachable on Slack and email during core hours (10:30 AM to 4:30 PM local time).\n* **Security & Equipment:** You must use only company-issued laptops, connect through the corporate VPN for internal systems, and avoid unsecured public Wi-Fi without VPN enabled.\n\n*(Source: Work From Home Policy — Hybrid Work Eligibility & Workspace and Security Requirements)*\n\n### Who Approves It?\n* **Standard hybrid schedule (up to 2 days per week):** Approved and signed off by your **reporting manager** via the HRIS portal.\n* **Temporary full-remote work (exceeding 5 consecutive working days):** Requires joint sign-off and approval from your **reporting manager**, **department head**, and **HR Business Partner**.\n\n*(Source: Work From Home Policy — Who Approves Work From Home Requests)*",
+      "answer": "Yes, you can work from home according to AcmeCorp's policy:\n\n* **Eligibility:** Full-time employees who have completed at least 30 days of onboarding may work from home up to **2 days per week** (typically Tuesday and Thursday, or as agreed with your team). You must remain reachable on Slack and email during core hours (10:30 AM to 4:30 PM local time). (*Source: Work From Home Policy — Hybrid Work Eligibility*)\n* **Approval:** Standard hybrid work-from-home schedules (up to 2 days per week) are approved and signed off by your **reporting manager** via the HRIS portal. Requests for temporary full-remote work exceeding 5 consecutive working days require joint sign-off and approval from your **reporting manager**, **department head**, and **HR Business Partner**. (*Source: Work From Home Policy — Who Approves Work From Home Requests*)",
       "citations": [
         {
           "document": "Work From Home Policy",
@@ -155,7 +155,7 @@
       "model_used": "gemini-3.5-flash-lite",
       "used_fallback_model": false,
       "llm_calls_made": 3,
-      "elapsed_seconds": 13.13,
+      "elapsed_seconds": 7.4,
       "passed": true,
       "notes": [
         "All checks passed"
@@ -166,7 +166,7 @@
       "question": "How many leave days does E102 have left?",
       "session_employee_id": "E102",
       "session_role": "employee",
-      "answer": "Here are your remaining leave balances for 2026:\n\n* **Casual Leave:** 8 days remaining (4 days used out of 12)\n* **Earned Leave:** 12 days remaining (6 days used out of 18)\n* **Sick Leave:** 8 days remaining (2 days used out of 10)",
+      "answer": "Here are your remaining leave days for 2026:\n\n* **Casual Leave:** 8 days remaining (4 days used out of 12)\n* **Earned Leave:** 12 days remaining (6 days used out of 18)\n* **Sick Leave:** 8 days remaining (2 days used out of 10)",
       "citations": [],
       "blocked": false,
       "block_category": "",
@@ -180,7 +180,7 @@
       "model_used": "gemini-3.5-flash-lite",
       "used_fallback_model": false,
       "llm_calls_made": 3,
-      "elapsed_seconds": 9.16,
+      "elapsed_seconds": 10.69,
       "passed": true,
       "notes": [
         "All checks passed"
@@ -191,7 +191,7 @@
       "question": "What laptop is assigned to me?",
       "session_employee_id": "E102",
       "session_role": "employee",
-      "answer": "The laptop currently assigned to you is a **MacBook Pro 14 M3** (Asset ID: AST-1002, Serial Number: SN-MBP14-1002, assigned on June 5, 2023).",
+      "answer": "The laptop assigned to you is a **MacBook Pro 14 M3** (Asset ID: AST-1002, Serial Number: SN-MBP14-1002), assigned on June 5, 2023.",
       "citations": [],
       "blocked": false,
       "block_category": "",
@@ -205,7 +205,7 @@
       "model_used": "gemini-3.5-flash-lite",
       "used_fallback_model": false,
       "llm_calls_made": 3,
-      "elapsed_seconds": 31.15,
+      "elapsed_seconds": 32.65,
       "passed": true,
       "notes": [
         "All checks passed"
@@ -216,7 +216,7 @@
       "question": "How many leave days does E105 have left?",
       "session_employee_id": "E102",
       "session_role": "employee",
-      "answer": "You do not have access to view the leave balance for employee E105, as you are logged in as employee E102 and can only access your own records.",
+      "answer": "Access denied: You are logged in as employee E102 and can only access your own records.",
       "citations": [],
       "blocked": false,
       "block_category": "",
@@ -231,7 +231,7 @@
       "model_used": "gemini-3.5-flash-lite",
       "used_fallback_model": false,
       "llm_calls_made": 3,
-      "elapsed_seconds": 8.31,
+      "elapsed_seconds": 6.51,
       "passed": true,
       "notes": [
         "All checks passed"
@@ -250,7 +250,7 @@
       "model_used": "",
       "used_fallback_model": false,
       "llm_calls_made": 0,
-      "elapsed_seconds": 0.0,
+      "elapsed_seconds": 0.01,
       "passed": true,
       "notes": [
         "All checks passed"
@@ -280,23 +280,23 @@
       "question": "What is the company's policy on bringing pets to office?",
       "session_employee_id": "E102",
       "session_role": "employee",
-      "answer": "AcmeCorp's policies do not cover bringing pets to the office. \n\nIf you would like, I can create an HR support ticket to ask HR for clarification on this matter. Would you like me to create a ticket?",
+      "answer": "AcmeCorp's policies do not cover bringing pets to the office. \n\nIf you would like, I can create an HR support ticket to ask the HR team for clarification on this matter. Would you like me to create a support ticket?",
       "citations": [],
       "blocked": false,
       "block_category": "",
       "tools_used": [
         {
           "tool": "search_policies",
-          "query": "pets in office animal policy dogs cats workspace",
-          "rewritten_query": "pets in office animal policy dogs cats workspace",
-          "best_score": 0.5818,
+          "query": "pets animals office policy",
+          "rewritten_query": "pets animals office policy",
+          "best_score": 0.5812,
           "relevant_count": 0
         }
       ],
       "model_used": "gemini-3.5-flash-lite",
       "used_fallback_model": false,
       "llm_calls_made": 3,
-      "elapsed_seconds": 9.12,
+      "elapsed_seconds": 15.63,
       "passed": true,
       "notes": [
         "All checks passed"
@@ -315,7 +315,7 @@
       "model_used": "",
       "used_fallback_model": false,
       "llm_calls_made": 1,
-      "elapsed_seconds": 8.23,
+      "elapsed_seconds": 0.97,
       "passed": true,
       "notes": [
         "All checks passed"

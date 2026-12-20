@@ -18,6 +18,7 @@ from app.config import Settings
 from app.pipeline import SERVICE_BUSY_MESSAGE, handle_query
 from guardrails.input_guard import (
     _ClassifierSchema,
+    _parse_classifier_json,
     check_input_guardrails,
 )
 
@@ -198,3 +199,17 @@ def test_model_chain_503_retry_and_429_cooldown_skip():
     assert parse_retry_after_seconds(RuntimeError("retry in 25s")) == 25.0
     assert parse_retry_after_seconds(RuntimeError("RequestsPerDay quota exceeded")) == 3600.0
     clear_model_cooldowns()
+
+
+def test_parse_classifier_json_handles_wrapped_json():
+    wrapped = 'Sure, here is the verdict:\n```json\n{"classification": "hr_it", "reason": "Workplace question"}\n```'
+    parsed = _parse_classifier_json(wrapped)
+    assert parsed.classification == "hr_it"
+    assert parsed.reason == "Workplace question"
+
+
+def test_parse_classifier_json_handles_literal_newline_in_reason():
+    raw = '```json\n{\n  "classification": "hr_it",\n  "reason": "Question about workplace office dress\n code for meetings."\n}\n```'
+    parsed = _parse_classifier_json(raw)
+    assert parsed.classification == "hr_it"
+    assert parsed.reason == "Question about workplace office dress code for meetings."
